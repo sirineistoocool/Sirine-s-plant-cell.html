@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plant Cell — Interactive 3D Study Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;700&display=swap');
+
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --panel2: #1a2235;
+    --border: #2a3a55;
+    --accent: #00d4aa;
+    --accent2: #7c6af7;
+    --text: #e8edf5;
+    --muted: #6b7a99;
+    --nucleus: #8b5cf6;
+    --nucleus2: #ec4899;
+    --rer: #ef4444;
+    --ribosome: #1a1a1a;
+    --ser: #f87171;
+    --vacuole: #9ca3af;
+    --peroxisome: #fde047;
+    --cellwall: #38bdf8;
+    --membrane: #92400e;
+    --chloroplast-bg: #0d9488;
+    --chloroplast-pea: #84cc16;
+    --plasmodesmata: #38bdf8;
+    --mitochondria-bg: #fde047;
+    --mitochondria-inner: #a16207;
+    --golgi: #60a5fa;
+    --rad: 12px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top:0; left:0; right:0; z-index:100;
+    background: rgba(10,14,26,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 6px;
+    padding: 0 24px; height: 56px;
+  }
+  nav .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px; color: var(--accent);
+    margin-right: 24px; letter-spacing:2px;
+  }
+  nav button {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; letter-spacing: 1px;
+    background: transparent; border: 1px solid var(--border);
+    color: var(--muted); padding: 6px 14px; border-radius: 6px;
+    cursor: pointer; transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  nav button.active, nav button:hover {
+    background: var(--accent); color: #000; border-color: var(--accent);
+  }
+
+  /* PAGES */
+  .page { display: none; padding-top: 72px; min-height: 100vh; }
+  .page.active { display: block; }
+
+  /* HERO */
+  .hero {
+    text-align: center; padding: 60px 24px 20px;
+  }
+  .hero h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(28px, 5vw, 56px);
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    line-height: 1.1; margin-bottom: 12px;
+  }
+  .hero p { color: var(--muted); font-size: 15px; max-width: 520px; margin: 0 auto; }
+
+  /* ===================== 3D MODEL PAGE ===================== */
+  #model-page { background: var(--bg); }
+
+  .model-container {
+    display: flex; gap: 24px; padding: 24px;
+    max-width: 1400px; margin: 0 auto;
+    flex-wrap: wrap;
+  }
+
+  .canvas-wrap {
+    flex: 1; min-width: 320px;
+    background: var(--panel);
+    border: 1px solid var(--border); border-radius: 16px;
+    overflow: hidden; position: relative;
+  }
+  .canvas-wrap canvas { display: block; width: 100% !important; }
+
+  .controls-bar {
+    display: flex; gap: 8px; padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .ctrl-btn {
+    font-family: 'Space Mono', monospace; font-size: 10px;
+    background: var(--panel2); border: 1px solid var(--border);
+    color: var(--muted); padding: 5px 10px; border-radius: 6px;
+    cursor: pointer; transition: all 0.2s; letter-spacing:1px;
+  }
+  .ctrl-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .ctrl-btn.toggled { background: var(--accent); color:#000; border-color:var(--accent); }
+
+  .hint {
+    position: absolute; top:12px; left:12px;
+    font-family:'Space Mono',monospace; font-size:10px;
+    color: var(--muted); background: rgba(0,0,0,0.5);
+    padding: 6px 10px; border-radius: 6px; pointer-events: none;
+  }
+
+  /* LEGEND PANEL */
+  .legend-panel {
+    width: 280px; min-width: 240px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .legend-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--accent);
+    letter-spacing: 2px; text-transform: uppercase;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+  }
+  .legend-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer; transition: all 0.2s;
+    background: var(--panel);
+  }
+  .legend-item:hover, .legend-item.active {
+    border-color: var(--accent); background: var(--panel2);
+  }
+  .legend-swatch {
+    width: 18px; height: 18px; border-radius: 4px; flex-shrink: 0;
+  }
+  .legend-name { font-size: 13px; font-weight: 500; }
+  .legend-sub { font-size: 10px; color: var(--muted); font-family:'Space Mono',monospace; }
+
+  .info-popup {
+    background: var(--panel2); border: 1px solid var(--accent);
+    border-radius: 10px; padding: 14px; margin-top: 4px;
+    font-size: 12px; color: var(--muted); line-height: 1.6;
+    display: none;
+  }
+  .info-popup.show { display: block; }
+  .info-popup strong { color: var(--text); display: block; margin-bottom: 4px; font-size:13px; }
+
+  /* ===================== BLUEPRINT PAGE ===================== */
+  #blueprint-page { background: #020c1b; }
+  #blueprint-page .hero h1 { background: linear-gradient(135deg,#00d4aa,#38bdf8); -webkit-background-clip:text; }
+
+  .blueprint-wrap {
+    max-width: 900px; margin: 0 auto; padding: 24px;
+  }
+  .blueprint-svg-container {
+    background: #03112a;
+    border: 2px solid #1a4a7a;
+    border-radius: 12px; padding: 20px;
+    overflow: auto;
+    box-shadow: 0 0 40px rgba(0,120,200,0.15) inset;
+  }
+  .blueprint-svg-container svg {
+    width: 100%; height: auto; display: block;
+  }
+
+  /* ===================== FUNCTIONS PAGE ===================== */
+  #functions-page { background: var(--bg); }
+
+  .functions-grid {
+    display: grid; gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(300px,1fr));
+    max-width: 1200px; margin: 0 auto; padding: 24px;
+  }
+  .func-card {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 20px;
+    transition: all 0.3s; position: relative; overflow: hidden;
+  }
+  .func-card::before {
+    content:''; position: absolute; top:0; left:0; right:0; height:3px;
+    background: var(--card-color, var(--accent));
+  }
+  .func-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .func-card-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .func-icon {
+    width: 36px; height: 36px; border-radius: 8px;
+    background: var(--card-color, var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .func-card h3 { font-size: 15px; font-weight: 600; }
+  .func-card .organelle-tag {
+    font-family: 'Space Mono', monospace; font-size: 9px;
+    background: rgba(255,255,255,0.07); color: var(--muted);
+    padding: 2px 7px; border-radius: 4px; margin-bottom: 10px;
+    display: inline-block; letter-spacing: 1px;
+  }
+  .func-card p { font-size: 13px; color: var(--muted); line-height: 1.7; }
+  .func-fact {
+    margin-top: 12px; padding: 10px;
+    background: rgba(0,212,170,0.06); border-radius: 8px;
+    border-left: 2px solid var(--accent);
+    font-size: 12px; color: var(--muted);
+  }
+  .func-fact strong { color: var(--accent); }
+
+  /* ===================== COMPARISON PAGE ===================== */
+  #comparison-page { background: var(--bg); }
+
+  .comparison-wrap { max-width: 1100px; margin: 0 auto; padding: 24px; }
+
+  .comp-table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table {
+    width: 100%; border-collapse: collapse;
+    font-size: 13px;
+  }
+  thead tr { background: var(--panel2); }
+  th {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    letter-spacing: 1px; color: var(--accent);
+    padding: 14px 16px; text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
+  tbody tr:hover { background: rgba(0,212,170,0.04); }
+  .yes { color: #22c55e; font-weight: 600; }
+  .no  { color: #ef4444; font-weight: 600; }
+  .part { color: #f59e0b; font-weight: 600; }
+  .org-dot {
+    display: inline-block; width:10px; height:10px; border-radius:50%;
+    margin-right:6px; vertical-align:middle;
+  }
+  td:first-child { font-weight:500; }
+
+  /* Venn diagram */
+  .venn-wrap {
+    margin: 32px auto; max-width: 700px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 24px;
+  }
+  .venn-wrap h3 {
+    font-family:'Space Mono',monospace; font-size:12px;
+    color:var(--accent); letter-spacing:2px; margin-bottom:20px;
+    text-align:center;
+  }
+  .venn-svg { width:100%; height:auto; }
+
+  /* Scroll reveal */
+  .reveal { opacity:0; transform:translateY(20px); transition: opacity 0.5s, transform 0.5s; }
+  .reveal.visible { opacity:1; transform:translateY(0); }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">🌿 PLANT CELL</div>
+  <button class="active" onclick="showPage('model')">3D Model</button>
+  <button onclick="showPage('blueprint')">Blueprint</button>
+  <button onclick="showPage('functions')">Functions</button>
+  <button onclick="showPage('comparison')">Comparison</button>
+</nav>
+
+<!-- ==================== PAGE 1: 3D MODEL ==================== -->
+<div id="model-page" class="page active">
+  <div class="hero">
+    <h1>Interactive 3D Plant Cell</h1>
+    <p>Based on the hand-crafted clay model. Drag to rotate, scroll to zoom, click an organelle to learn more.</p>
+  </div>
+  <div class="model-container">
+    <div class="canvas-wrap">
+      <div class="hint">🖱 Drag to rotate · Scroll to zoom</div>
+      <canvas id="cellCanvas" width="800" height="520"></canvas>
+      <div class="controls-bar">
+        <button class="ctrl-btn toggled" id="btnRotate" onclick="toggleRotate()">⟳ AUTO ROTATE</button>
+        <button class="ctrl-btn" onclick="resetCamera()">⌂ RESET</button>
+        <button class="ctrl-btn" onclick="setView('top')">TOP VIEW</button>
+        <button class="ctrl-btn" onclick="setView('side')">SIDE VIEW</button>
+        <button class="ctrl-btn" onclick="setView('front')">FRONT VIEW</button>
+      </div>
+    </div>
+    <div class="legend-panel">
+      <div class="legend-title">Organelle Legend</div>
+      <div id="organelle-info" class="info-popup">
+        <strong>Click an organelle below</strong>
+        Hover over the legend items to highlight them in the model.
+      </div>
+      <!-- items injected by JS -->
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 2: BLUEPRINT ==================== -->
+<div id="blueprint-page" class="page">
+  <div class="hero">
+    <h1>Technical Blueprint</h1>
+    <p>Engineering-style annotated diagram of the plant cell with all components labeled.</p>
+  </div>
+  <div class="blueprint-wrap">
+    <div class="blueprint-svg-container">
+      <svg viewBox="0 0 860 640" xmlns="http://www.w3.org/2000/svg" font-family="'Space Mono',monospace">
+        <defs>
+          <style>
+            .bp-label { font-size:9px; fill:#7dd3fc; letter-spacing:0.5px; }
+            .bp-line  { stroke:#1e4976; stroke-width:1; fill:none; }
+            .bp-leader{ stroke:#38bdf8; stroke-width:0.8; stroke-dasharray:3,2; fill:none; }
+            .bp-title { font-size:11px; fill:#00d4aa; font-weight:bold; letter-spacing:1px; }
+            .bp-sub   { font-size:7.5px; fill:#4a7a9b; letter-spacing:0.5px; }
+            .bp-note  { font-size:8px; fill:#0ea5e9; }
+          </style>
+          <!-- Grid pattern -->
+          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#0a2040" stroke-width="0.5"/>
+          </pattern>
+          <!-- Hatch for membrane -->
+          <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <line x1="0" y1="0" x2="0" y2="4" stroke="#92400e" stroke-width="1.5"/>
+          </pattern>
+        </defs>
+
+        <!-- Background grid -->
+        <rect width="860" height="640" fill="url(#grid)"/>
+        <rect width="860" height="640" fill="#03112a" opacity="0.6"/>
+
+        <!-- Title block -->
+        <rect x="10" y="10" width="840" height="30" fill="none" stroke="#1a4a7a" stroke-width="1"/>
+        <text x="430" y="29" text-anchor="middle" class="bp-title">PLANT CELL — TECHNICAL BLUEPRINT  |  BASED ON CLAY MODEL SPECIMEN</text>
+        <text x="760" y="24" class="bp-sub">SCALE: NOT TO SCALE</text>
+        <text x="760" y="33" class="bp-sub">REV: 1.0</text>
+
+        <!-- Cell wall (outer blue box) -->
+        <rect x="70" y="60" width="680" height="460" rx="18" fill="none" stroke="#38bdf8" stroke-width="9" opacity="0.5"/>
+        <rect x="70" y="60" width="680" height="460" rx="18" fill="#0e3a5a" opacity="0.15"/>
+
+        <!-- Cell membrane (brown inner) -->
+        <rect x="86" y="76" width="648" height="428" rx="14" fill="none" stroke="#92400e" stroke-width="3.5" stroke-dasharray="6,3" opacity="0.9"/>
+
+        <!-- CYTOPLASM fill -->
+        <rect x="88" y="78" width="644" height="424" rx="13" fill="#0a2535" opacity="0.5"/>
+
+        <!-- Plasmodesmata dots on wall -->
+        <g fill="#38bdf8" opacity="0.85">
+          <circle cx="70" cy="130" r="5"/><circle cx="70" cy="165" r="5"/>
+          <circle cx="70" cy="200" r="5"/><circle cx="70" cy="380" r="5"/>
+          <circle cx="70" cy="415" r="5"/><circle cx="750" cy="150" r="5"/>
+          <circle cx="750" cy="310" r="5"/><circle cx="750" cy="400" r="5"/>
+          <circle cx="200" cy="60" r="5"/><circle cx="560" cy="60" r="5"/>
+          <circle cx="200" cy="520" r="5"/><circle cx="480" cy="520" r="5"/>
+        </g>
+
+        <!-- ── NUCLEUS (top-center-left) ── -->
+        <g transform="translate(230,190)">
+          <ellipse cx="0" cy="0" rx="60" ry="55" fill="#5b21b6" opacity="0.85" stroke="#8b5cf6" stroke-width="2"/>
+          <!-- nuclear envelope dashes -->
+          <ellipse cx="0" cy="0" rx="68" ry="63" fill="none" stroke="#a78bfa" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.6"/>
+          <!-- nucleolus -->
+          <ellipse cx="-8" cy="6" rx="24" ry="20" fill="#ec4899" opacity="0.9" stroke="#f472b6" stroke-width="1"/>
+          <!-- chromatin dots -->
+          <circle cx="20" cy="-18" r="4" fill="#a78bfa" opacity="0.7"/>
+          <circle cx="-22" cy="-10" r="3" fill="#a78bfa" opacity="0.6"/>
+          <circle cx="25" cy="15" r="3" fill="#a78bfa" opacity="0.5"/>
+        </g>
+
+        <!-- ── ROUGH ER (red winding) ── -->
+        <g opacity="0.9">
+          <path d="M 130 280 Q 170 260 210 290 Q 250 320 290 300 Q 330 280 360 310 Q 390 335 350 355 Q 310 375 270 355 Q 230 335 190 355 Q 150 375 130 350 Z" fill="#b91c1c" stroke="#ef4444" stroke-width="1.5"/>
+          <!-- ribosomes on rough ER -->
+          <g fill="#111" stroke="#555" stroke-width="0.5">
+            <circle cx="160" cy="262" r="4"/><circle cx="175" cy="258" r="4"/>
+            <circle cx="220" cy="281" r="4"/><circle cx="235" cy="285" r="4"/>
+            <circle cx="280" cy="295" r="4"/><circle cx="295" cy="290" r="4"/>
+            <circle cx="145" cy="353" r="4"/><circle cx="160" cy="358" r="4"/>
+            <circle cx="195" cy="358" r="4"/><circle cx="210" cy="354" r="4"/>
+            <circle cx="250" cy="343" r="4"/>
+          </g>
+        </g>
+
+        <!-- ── SMOOTH ER (red winding, no ribosomes) ── -->
+        <path d="M 390 290 Q 440 270 480 300 Q 520 330 500 360 Q 480 390 440 375 Q 400 360 390 330 Z" fill="#dc2626" stroke="#ef4444" stroke-width="1.5" opacity="0.75"/>
+
+        <!-- ── VACUOLE (gray oblong) ── -->
+        <ellipse cx="570" cy="310" rx="85" ry="46" fill="#4b5563" stroke="#9ca3af" stroke-width="2" opacity="0.85"/>
+        <ellipse cx="570" cy="310" rx="78" ry="39" fill="none" stroke="#6b7280" stroke-width="1" stroke-dasharray="3,2" opacity="0.5"/>
+
+        <!-- ── PEROXISOME (yellow blob, top right) ── -->
+        <ellipse cx="620" cy="155" rx="32" ry="28" fill="#ca8a04" stroke="#fde047" stroke-width="2" opacity="0.9"/>
+        <circle cx="627" cy="148" r="10" fill="#fbbf24" opacity="0.7"/>
+
+        <!-- ── CHLOROPLAST (green) ── -->
+        <g transform="translate(185,420)">
+          <ellipse cx="0" cy="0" rx="52" ry="32" fill="#0f766e" stroke="#14b8a6" stroke-width="2"/>
+          <!-- thylakoid stacks -->
+          <rect x="-35" y="-8" width="12" height="16" rx="3" fill="#4ade80" opacity="0.85"/>
+          <rect x="-20" y="-8" width="12" height="16" rx="3" fill="#4ade80" opacity="0.85"/>
+          <rect x="-5"  y="-8" width="12" height="16" rx="3" fill="#22c55e" opacity="0.9"/>
+          <rect x="10"  y="-8" width="12" height="16" rx="3" fill="#4ade80" opacity="0.85"/>
+          <rect x="25"  y="-8" width="12" height="16" rx="3" fill="#4ade80" opacity="0.85"/>
+        </g>
+
+        <!-- ── MITOCHONDRIA (yellow bowl + squiggly) ── -->
+        <g transform="translate(640,390)">
+          <ellipse cx="0" cy="0" rx="44" ry="36" fill="#a16207" stroke="#fde047" stroke-width="2"/>
+          <!-- cristae squiggles -->
+          <path d="M -28 -6 Q -18 -18 -8 -6 Q 2 6 12 -6 Q 22 -18 30 -6" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M -26 8  Q -16 -4  -6  8  Q 4  18 14  8  Q 24 -4  30  8" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+        </g>
+
+        <!-- ── GOLGI BODY (blue stacked curves) ── -->
+        <g transform="translate(430,430)">
+          <path d="M -55 -18 Q 0 -30 55 -18" fill="none" stroke="#60a5fa" stroke-width="7" stroke-linecap="round"/>
+          <path d="M -50 -6  Q 0 -18 50 -6"  fill="none" stroke="#3b82f6" stroke-width="7" stroke-linecap="round"/>
+          <path d="M -45  6  Q 0  -6 45  6"  fill="none" stroke="#60a5fa" stroke-width="7" stroke-linecap="round"/>
+          <path d="M -40  18 Q 0   6 40  18" fill="none" stroke="#93c5fd" stroke-width="7" stroke-linecap="round"/>
+          <!-- vesicles -->
+          <circle cx="62" cy="-18" r="7" fill="#60a5fa" opacity="0.8"/>
+          <circle cx="70" cy="-8"  r="6" fill="#3b82f6" opacity="0.7"/>
+          <circle cx="-68" cy="-5" r="6" fill="#60a5fa" opacity="0.7"/>
+        </g>
+
+        <!-- Free ribosomes -->
+        <g fill="#444" stroke="#888" stroke-width="0.5" opacity="0.7">
+          <circle cx="530" cy="200" r="4"/><circle cx="540" cy="195" r="4"/>
+          <circle cx="580" cy="215" r="4"/><circle cx="500" cy="230" r="4"/>
+          <circle cx="460" cy="200" r="4"/><circle cx="470" cy="180" r="4"/>
+        </g>
+
+        <!-- ══════════ LEADER LINES & LABELS ══════════ -->
+
+        <!-- Cell Wall -->
+        <line x1="70" y1="290" x2="22" y2="290" class="bp-leader"/>
+        <text x="20" y="283" text-anchor="end" class="bp-title" font-size="9">CELL WALL</text>
+        <text x="20" y="295" text-anchor="end" class="bp-sub">CELLULOSE · STRUCTURAL</text>
+
+        <!-- Cell Membrane -->
+        <line x1="88" y1="440" x2="36" y2="460" class="bp-leader"/>
+        <text x="34" y="454" text-anchor="end" class="bp-label">CELL MEMBRANE</text>
+        <text x="34" y="463" text-anchor="end" class="bp-sub">PHOSPHOLIPID BILAYER</text>
+
+        <!-- Plasmodesmata -->
+        <line x1="70" y1="165" x2="22" y2="155" class="bp-leader"/>
+        <text x="20" y="149" text-anchor="end" class="bp-label">PLASMODESMATA</text>
+        <text x="20" y="158" text-anchor="end" class="bp-sub">INTERCELLULAR CHANNELS</text>
+
+        <!-- Nucleus -->
+        <line x1="250" y1="148" x2="230" y2="90" class="bp-leader"/>
+        <text x="230" y="84" text-anchor="middle" class="bp-title" font-size="10">NUCLEUS</text>
+        <text x="230" y="94" text-anchor="middle" class="bp-sub">CONTROL CENTER · CONTAINS DNA</text>
+
+        <!-- Nucleolus -->
+        <line x1="218" y1="198" x2="175" y2="215" class="bp-leader"/>
+        <text x="173" y="210" text-anchor="end" class="bp-label">NUCLEOLUS</text>
+        <text x="173" y="219" text-anchor="end" class="bp-sub">rRNA SYNTHESIS</text>
+
+        <!-- Rough ER -->
+        <line x1="215" y1="278" x2="215" y2="245" class="bp-leader"/>
+        <text x="215" y="240" text-anchor="middle" class="bp-label">ROUGH ER</text>
+        <text x="215" y="249" text-anchor="middle" class="bp-sub">PROTEIN SYNTHESIS + RIBOSOMES</text>
+
+        <!-- Smooth ER -->
+        <line x1="450" y1="278" x2="450" y2="248" class="bp-leader"/>
+        <text x="450" y="243" text-anchor="middle" class="bp-label">SMOOTH ER</text>
+        <text x="450" y="252" text-anchor="middle" class="bp-sub">LIPID SYNTHESIS · NO RIBOSOMES</text>
+
+        <!-- Ribosomes -->
+        <line x1="160" y1="262" x2="108" y2="250" class="bp-leader"/>
+        <text x="106" y="244" text-anchor="end" class="bp-label">RIBOSOMES</text>
+        <text x="106" y="253" text-anchor="end" class="bp-sub">PROTEIN ASSEMBLY</text>
+
+        <!-- Vacuole -->
+        <line x1="655" y1="310" x2="778" y2="310" class="bp-leader"/>
+        <text x="780" y="305" class="bp-title" font-size="9">VACUOLE</text>
+        <text x="780" y="315" class="bp-sub">WATER/SOLUTE STORAGE</text>
+
+        <!-- Peroxisome -->
+        <line x1="652" y1="155" x2="778" y2="140" class="bp-leader"/>
+        <text x="780" y="135" class="bp-label">PEROXISOME</text>
+        <text x="780" y="144" class="bp-sub">H₂O₂ DETOXIFICATION</text>
+
+        <!-- Chloroplast -->
+        <line x1="185" y1="450" x2="108" y2="490" class="bp-leader"/>
+        <text x="106" y="485" text-anchor="end" class="bp-title" font-size="9">CHLOROPLAST</text>
+        <text x="106" y="494" text-anchor="end" class="bp-sub">PHOTOSYNTHESIS</text>
+
+        <!-- Mitochondria -->
+        <line x1="684" y1="390" x2="778" y2="375" class="bp-leader"/>
+        <text x="780" y="370" class="bp-label">MITOCHONDRIA</text>
+        <text x="780" y="379" class="bp-sub">ATP PRODUCTION</text>
+
+        <!-- Golgi -->
+        <line x1="487" y1="415" x2="487" y2="548" class="bp-leader"/>
+        <text x="487" y="555" text-anchor="middle" class="bp-title" font-size="9">GOLGI BODY</text>
+        <text x="487" y="564" text-anchor="middle" class="bp-sub">PROTEIN PACKAGING + SECRETION</text>
+
+        <!-- Border box -->
+        <rect x="10" y="600" width="840" height="30" fill="none" stroke="#1a4a7a" stroke-width="1"/>
+        <text x="20" y="619" class="bp-sub">ORGANELLES: NUCLEUS · NUCLEOLUS · ROUGH ER · SMOOTH ER · RIBOSOME · VACUOLE · PEROXISOME · CHLOROPLAST · MITOCHONDRIA · GOLGI · CELL WALL · CELL MEMBRANE · PLASMODESMATA</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAGE 3: FUNCTIONS ==================== -->
+<div id="functions-page" class="page">
+  <div class="hero">
+    <h1>Organelle Functions</h1>
+    <p>Detailed breakdown of every structure found in your clay cell model.</p>
+  </div>
+  <div class="functions-grid" id="funcGrid"></div>
+</div>
+
+<!-- ==================== PAGE 4: COMPARISON ==================== -->
+<div id="comparison-page" class="page">
+  <div class="hero">
+    <h1>Cell Comparison Chart</h1>
+    <p>Plant cell vs. Animal cell vs. Prokaryote — how they stack up.</p>
+  </div>
+  <div class="comparison-wrap">
+    <!-- Venn Diagram -->
+    <div class="venn-wrap">
+      <h3>VENN DIAGRAM — PLANT / ANIMAL / PROKARYOTE</h3>
+      <svg class="venn-svg" viewBox="0 0 680 320" xmlns="http://www.w3.org/2000/svg" font-family="'DM Sans',sans-serif">
+        <!-- Circles -->
+        <circle cx="200" cy="160" r="140" fill="#38bdf8" opacity="0.15" stroke="#38bdf8" stroke-width="2"/>
+        <circle cx="340" cy="160" r="140" fill="#22c55e" opacity="0.12" stroke="#22c55e" stroke-width="2"/>
+        <circle cx="480" cy="160" r="140" fill="#f59e0b" opacity="0.12" stroke="#f59e0b" stroke-width="2"/>
+
+        <!-- Labels -->
+        <text x="100" y="60" font-size="14" fill="#38bdf8" font-weight="700" text-anchor="middle">PLANT</text>
+        <text x="340" y="28" font-size="14" fill="#86efac" font-weight="700" text-anchor="middle">ANIMAL</text>
+        <text x="580" y="60" font-size="14" fill="#fbbf24" font-weight="700" text-anchor="middle">PROKARYOTE</text>
+
+        <!-- Plant only -->
+        <text x="108" y="130" font-size="9" fill="#7dd3fc" text-anchor="middle">Chloroplast</text>
+        <text x="108" y="145" font-size="9" fill="#7dd3fc" text-anchor="middle">Large Vacuole</text>
+        <text x="108" y="160" font-size="9" fill="#7dd3fc" text-anchor="middle">Cell Wall</text>
+        <text x="108" y="175" font-size="9" fill="#7dd3fc" text-anchor="middle">Plasmodesmata</text>
+
+        <!-- Animal only -->
+        <text x="430" y="155" font-size="9" fill="#86efac" text-anchor="middle">Centrioles</text>
+        <text x="430" y="170" font-size="9" fill="#86efac" text-anchor="middle">Lysosomes</text>
+
+        <!-- Prokaryote only -->
+        <text x="565" y="145" font-size="9" fill="#fcd34d" text-anchor="middle">No Nucleus</text>
+        <text x="565" y="160" font-size="9" fill="#fcd34d" text-anchor="middle">Circular DNA</text>
+        <text x="565" y="175" font-size="9" fill="#fcd34d" text-anchor="middle">No Membrane</text>
+        <text x="565" y="190" font-size="9" fill="#fcd34d" text-anchor="middle">Organelles</text>
+
+        <!-- Plant + Animal shared -->
+        <text x="262" y="148" font-size="9" fill="#e2e8f0" text-anchor="middle">Mitochondria</text>
+        <text x="262" y="163" font-size="9" fill="#e2e8f0" text-anchor="middle">Golgi Body</text>
+        <text x="262" y="178" font-size="9" fill="#e2e8f0" text-anchor="middle">Nucleus</text>
+        <text x="262" y="193" font-size="9" fill="#e2e8f0" text-anchor="middle">ER (rough+smooth)</text>
+
+        <!-- Animal + Prokaryote shared -->
+        <text x="418" y="220" font-size="9" fill="#d1d5db" text-anchor="middle">Ribosomes</text>
+
+        <!-- All three center -->
+        <text x="340" y="210" font-size="9" fill="#fff" font-weight="600" text-anchor="middle">Cell Membrane</text>
+        <text x="340" y="225" font-size="9" fill="#fff" font-weight="600" text-anchor="middle">DNA</text>
+      </svg>
+    </div>
+
+    <!-- Table -->
+    <div class="comp-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Feature / Organelle</th>
+            <th>🌿 Plant Cell</th>
+            <th>🐾 Animal Cell</th>
+            <th>🦠 Prokaryote</th>
+          </tr>
+        </thead>
+        <tbody id="compTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 3D CANVAS JS ==================== -->
+<script>
+// ─────── ORGANELLE DATA ───────
+const organelles = [
+  { id:'nucleus',      name:'Nucleus',         color:'#8b5cf6', emoji:'🟣',
+    short:'Control center of the cell; contains DNA',
+    info:'The nucleus directs all cellular activities. It houses chromosomes (DNA) and the nucleolus which makes ribosomal RNA. The nuclear envelope has pores for transport. In your model: the large purple ball with a pink nucleolus inside.' },
+  { id:'nucleolus',    name:'Nucleolus',        color:'#ec4899', emoji:'🩷',
+    short:'Makes ribosomal RNA inside the nucleus',
+    info:'A dense region within the nucleus responsible for synthesizing rRNA and assembling ribosome subunits. Appears as the pink sphere inside the purple nucleus in your model.' },
+  { id:'rough_er',     name:'Rough ER',         color:'#ef4444', emoji:'🔴',
+    short:'Protein synthesis & processing; studded with ribosomes',
+    info:'Rough Endoplasmic Reticulum is covered with ribosomes (the black beads in your model). It folds and processes proteins destined for secretion or membrane use. Forms a network of membranes around the nucleus.' },
+  { id:'smooth_er',    name:'Smooth ER',        color:'#f97316', emoji:'🟠',
+    short:'Lipid synthesis; no ribosomes',
+    info:'Smooth ER lacks ribosomes (no black beads). It synthesizes lipids, detoxifies chemicals, and stores calcium. Continuous with the rough ER but has a distinct function and appearance.' },
+  { id:'ribosome',     name:'Ribosome',         color:'#374151', emoji:'⚫',
+    short:'Assembles proteins from amino acids',
+    info:'The black beads on the red ER in your model are ribosomes. They read mRNA and link amino acids together to build proteins. Found both free in cytoplasm and attached to the Rough ER.' },
+  { id:'vacuole',      name:'Vacuole',          color:'#9ca3af', emoji:'⬜',
+    short:'Large water/solute storage; maintains turgor pressure',
+    info:'The large gray oblong shape in your model. Plant cells have one enormous central vacuole that stores water, nutrients, and waste. It creates turgor pressure that keeps the plant firm (like air in a balloon).' },
+  { id:'peroxisome',   name:'Peroxisome',       color:'#fde047', emoji:'🟡',
+    short:'Breaks down hydrogen peroxide & fatty acids',
+    info:'The small yellow blob in your model. Peroxisomes contain enzymes that break down toxic hydrogen peroxide (H₂O₂) into water and oxygen. They also metabolize fatty acids and are important for cellular detoxification.' },
+  { id:'cellwall',     name:'Cell Wall',        color:'#38bdf8', emoji:'🔵',
+    short:'Rigid outer layer; gives shape & structural support',
+    info:'The thick blue outer rectangle in your model. Made of cellulose microfibrils. The cell wall provides structural support, prevents over-expansion, and protects against physical damage. Absent in animal cells.' },
+  { id:'membrane',     name:'Cell Membrane',   color:'#92400e', emoji:'🟫',
+    short:'Selectively permeable barrier controlling what enters/exits',
+    info:'The brown inner border just inside the cell wall. A phospholipid bilayer with embedded proteins. Controls transport of materials into and out of the cell. Present in ALL cells.' },
+  { id:'chloroplast',  name:'Chloroplast',      color:'#22c55e', emoji:'🟢',
+    short:'Photosynthesis — converts sunlight into glucose',
+    info:'The teal bowl with green pea-like structures in your model. The inner green "peas" are grana (stacks of thylakoids). Chloroplasts capture light energy and use it to produce glucose from CO₂ and water: 6CO₂ + 6H₂O + light → C₆H₁₂O₆ + 6O₂.' },
+  { id:'plasmodesmata',name:'Plasmodesmata',    color:'#60c8ff', emoji:'🔷',
+    short:'Channels through cell walls connecting adjacent cells',
+    info:'The small blue dots on the cell wall in your model. These are microscopic channels that pass through the cell walls of adjacent plant cells, allowing water, nutrients, and signaling molecules to travel between cells.' },
+  { id:'mitochondria', name:'Mitochondria',     color:'#fbbf24', emoji:'🟨',
+    short:'Cellular respiration — produces ATP energy',
+    info:'The yellow bowl with brown squiggly lines in your model. The squiggles represent cristae (inner membrane folds). Mitochondria convert glucose + oxygen into ATP (energy currency): C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + ~36 ATP. Often called the "powerhouse of the cell."' },
+  { id:'golgi',        name:'Golgi Body',       color:'#60a5fa', emoji:'🔵',
+    short:'Packages & ships proteins and lipids to their destinations',
+    info:'The blue stacked curved lines in your model. The Golgi apparatus modifies, packages, and ships proteins from the ER to their final destinations (lysosomes, plasma membrane, or secretion outside the cell). Think of it as the cell\'s post office.' },
+];
+
+// ─────── BUILD LEGEND ───────
+const legendPanel = document.querySelector('.legend-panel');
+const infoPopup = document.getElementById('organelle-info');
+
+organelles.forEach(o => {
+  const item = document.createElement('div');
+  item.className = 'legend-item';
+  item.innerHTML = `
+    <div class="legend-swatch" style="background:${o.color}"></div>
+    <div>
+      <div class="legend-name">${o.emoji} ${o.name}</div>
+      <div class="legend-sub">${o.short}</div>
+    </div>`;
+  item.addEventListener('click', () => {
+    document.querySelectorAll('.legend-item').forEach(x=>x.classList.remove('active'));
+    item.classList.add('active');
+    infoPopup.classList.add('show');
+    infoPopup.innerHTML = `<strong>${o.emoji} ${o.name}</strong>${o.info}`;
+    highlightOrganelle = o.id;
+  });
+  legendPanel.appendChild(item);
+});
+
+// ─────── 3D CANVAS RENDERER ───────
+const canvas = document.getElementById('cellCanvas');
+const ctx = canvas.getContext('2d');
+
+let rotX = -0.25, rotY = 0.3, rotZ = 0;
+let dragStart = null, lastRot = {x:rotX, y:rotY};
+let autoRotate = true;
+let zoom = 1;
+let highlightOrganelle = null;
+let animFrame;
+
+function project3D(x,y,z, cx=400, cy=260, fov=700) {
+  // Apply rotations
+  let y1 = y*Math.cos(rotX) - z*Math.sin(rotX);
+  let z1 = y*Math.sin(rotX) + z*Math.cos(rotX);
+  let x2 = x*Math.cos(rotY) + z1*Math.sin(rotY);
+  let z2 = -x*Math.sin(rotY) + z1*Math.cos(rotY);
+  let x3 = x2*Math.cos(rotZ) - y1*Math.sin(rotZ);
+  let y3 = x2*Math.sin(rotZ) + y1*Math.cos(rotZ);
+  const s = fov / (fov + z2);
+  return { px: cx + x3*s*zoom, py: cy + y3*s*zoom, z: z2, scale: s*zoom };
+}
+
+function ellipse3D(cx,cy,cz, rx,ry, fillColor, strokeColor='rgba(255,255,255,0.3)', sw=1.5, alpha=1) {
+  const c = project3D(cx, cy, cz);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(c.px, c.py);
+  const sx = rx * c.scale;
+  const sy = ry * c.scale * Math.abs(Math.cos(rotX));
+  ctx.beginPath();
+  ctx.ellipse(0, 0, Math.max(2,sx), Math.max(2,sy), rotY*0.3, 0, Math.PI*2);
+  if(fillColor) { ctx.fillStyle = fillColor; ctx.fill(); }
+  ctx.strokeStyle = strokeColor; ctx.lineWidth = sw;
+  ctx.stroke();
+  ctx.restore();
+  return c;
+}
+
+function rect3D(x,y,z, w,h,d, fillColor, strokeColor, sw=2, alpha=1) {
+  // Draw a flat-ish 3D box face
+  const corners = [
+    project3D(x-w/2, y-h/2, z-d/2),
+    project3D(x+w/2, y-h/2, z-d/2),
+    project3D(x+w/2, y+h/2, z-d/2),
+    project3D(x-w/2, y+h/2, z-d/2),
+    project3D(x-w/2, y-h/2, z+d/2),
+    project3D(x+w/2, y-h/2, z+d/2),
+    project3D(x+w/2, y+h/2, z+d/2),
+    project3D(x-w/2, y+h/2, z+d/2),
+  ];
+  // Draw 6 faces sorted by depth
+  const faces = [
+    [0,1,2,3], [4,5,6,7], [0,1,5,4], [2,3,7,6], [1,2,6,5], [0,3,7,4]
+  ];
+  faces.forEach(fi => {
+    const pts = fi.map(i=>corners[i]);
+    const avgZ = pts.reduce((a,p)=>a+p.z,0)/pts.length;
+    ctx.save();
+    ctx.globalAlpha = alpha * (0.5 + (avgZ+300)/600 * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].px, pts[0].py);
+    pts.forEach(p=>ctx.lineTo(p.px,p.py));
+    ctx.closePath();
+    ctx.fillStyle = fillColor; ctx.fill();
+    ctx.strokeStyle = strokeColor; ctx.lineWidth = sw; ctx.stroke();
+    ctx.restore();
+  });
+}
+
+function label3D(text, x, y, z, color='#fff', size=11) {
+  const p = project3D(x,y,z);
+  ctx.save();
+  ctx.font = `bold ${size*p.scale}px Space Mono, monospace`;
+  ctx.fillStyle = color; ctx.globalAlpha=0.9;
+  ctx.fillText(text, p.px, p.py);
+  ctx.restore();
+}
+
+function dot3D(x,y,z,r,fill,stroke='#fff',sw=0.8) {
+  const p = project3D(x,y,z);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(p.px,p.py,Math.max(2,r*p.scale),0,Math.PI*2);
+  ctx.fillStyle=fill; ctx.fill();
+  ctx.strokeStyle=stroke; ctx.lineWidth=sw; ctx.stroke();
+  ctx.restore(); return p;
+}
+
+function waveLine3D(pts3D, strokeColor, sw=3) {
+  if(pts3D.length < 2) return;
+  const projected = pts3D.map(([x,y,z])=>project3D(x,y,z));
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(projected[0].px, projected[0].py);
+  for(let i=1;i<projected.length;i++) {
+    const prev = projected[i-1], cur = projected[i];
+    const mx=(prev.px+cur.px)/2, my=(prev.py+cur.py)/2;
+    ctx.quadraticCurveTo(prev.px,prev.py,mx,my);
+  }
+  ctx.lineTo(projected[projected.length-1].px,projected[projected.length-1].py);
+  ctx.strokeStyle=strokeColor; ctx.lineWidth=sw; ctx.lineJoin='round'; ctx.stroke();
+  ctx.restore();
+}
+
+let time = 0;
+function drawCell() {
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  const grad = ctx.createRadialGradient(W/2,H/2,50,W/2,H/2,W/2);
+  grad.addColorStop(0,'#0a1929'); grad.addColorStop(1,'#030810');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+
+  const cw=300, ch=200, cd=90;
+
+  // ─── CELL WALL (blue box) ───
+  rect3D(0,0,0, cw*2,ch*2,cd*2, 'rgba(14,100,160,0.18)', '#38bdf8', 3, 0.95);
+
+  // ─── CELL MEMBRANE (slightly smaller, brown) ───
+  rect3D(0,0,0, (cw-8)*2,(ch-8)*2,(cd-6)*2, 'rgba(100,50,14,0.08)', '#92400e', 2, 0.85);
+
+  // ─── PLASMODESMATA (dots on wall) ───
+  const plasmoDots = [
+    [-280,120,0],[-280,40,0],[-280,-80,0],
+    [280,120,0],[280,-60,0],
+    [0,195,0],[120,195,0],[-80,195,0],
+    [0,-195,0],[100,-195,0],
+  ];
+  plasmoDots.forEach(([x,y,z])=>dot3D(x,y,z,6,'#38bdf8','#7dd3fc',1));
+
+  // ─── NUCLEUS ───
+  ellipse3D(-100,-60,20, 75,65, '#5b21b6','#a78bfa',2.5,0.92);
+  // nuclear envelope
+  ellipse3D(-100,-60,22, 83,73, null,'#a78bfa',1.2,0.5);
+  // nucleolus
+  ellipse3D(-115,-55,25, 28,24, '#ec4899','#f9a8d4',2,0.95);
+
+  // ─── ROUGH ER (red blobs with ribosome dots) ───
+  const rerPts = [[-180,40,10],[-130,60,5],[-80,40,8],[-40,55,5],[0,40,12],[30,55,8],[50,40,5]];
+  waveLine3D(rerPts,'#ef4444',14);
+  rerPts.forEach(([x,y,z],i)=>{
+    if(i%2===0) dot3D(x+8,y-12,z+8, 5,'#222','#888',0.8);
+    if(i%2===1) dot3D(x-6,y-10,z+8, 5,'#222','#888',0.8);
+  });
+
+  // ─── SMOOTH ER (orange/red, no beads) ───
+  const serPts = [[60,50,5],[110,30,10],[160,55,8],[190,35,12],[220,55,5]];
+  waveLine3D(serPts,'#f97316',12);
+
+  // ─── FREE RIBOSOMES ───
+  [[100,10,30],[120,-10,20],[140,15,35],[80,-5,25],[160,-20,30]].forEach(([x,y,z])=>
+    dot3D(x,y,z,4,'#374151','#6b7280',0.8));
+
+  // ─── VACUOLE (gray) ───
+  ellipse3D(130,30,-10, 110,60, 'rgba(75,85,99,0.7)','#9ca3af',2,0.85);
+  // liquid shimmer
+  ellipse3D(130,28,-8, 95,50, null,'rgba(156,163,175,0.3)',1,0.5);
+
+  // ─── PEROXISOME (yellow) ───
+  ellipse3D(200,-110,15, 38,30, '#ca8a04','#fde047',2,0.9);
+  dot3D(210,-105,20, 14,'#fbbf24','#fde047',1.5);
+
+  // ─── CHLOROPLAST ───
+  ellipse3D(-170,110,10, 65,38, '#0f766e','#14b8a6',2,0.9);
+  // thylakoid stacks
+  for(let i=-3;i<=3;i+=1.5) {
+    ellipse3D(-170+i*12, 108, 15, 8, 14, '#22c55e','#4ade80',1,0.9);
+  }
+
+  // ─── MITOCHONDRIA ───
+  ellipse3D(195,110,10, 52,38, '#a16207','#fde047',2,0.9);
+  // cristae
+  const mPts = [[160,108,15],[172,100,15],[184,108,15],[196,100,15],[208,108,15],[220,100,15],[232,108,15]];
+  waveLine3D(mPts,'#fbbf24',3.5);
+
+  // ─── GOLGI BODY (stacked blue curves) ───
+  for(let i=0;i<5;i++) {
+    const yOff = 60 + i*16, curveAmt = 40 - i*3;
+    const pts = [];
+    for(let t=-1;t<=1;t+=0.15) {
+      pts.push([-50+t*80, yOff + curveAmt*t*t*0.5, 0]);
+    }
+    waveLine3D(pts, i%2===0?'#60a5fa':'#3b82f6', 7);
+  }
+  // vesicles
+  dot3D(-50,100,5, 9,'#60a5fa','#93c5fd',1.5);
+  dot3D(40,95,5, 8,'#3b82f6','#93c5fd',1.5);
+
+  // ─── LABELS ───
+  label3D('NUCLEUS',    -165,-95,30,'#c4b5fd',10);
+  label3D('ROUGH ER',   -175,25,30,'#fca5a5',9);
+  label3D('SMOOTH ER',  55,25,30,'#fdba74',9);
+  label3D('VACUOLE',    75,10,60,'#d1d5db',9);
+  label3D('PEROXISOME', 165,-135,30,'#fde047',9);
+  label3D('CHLOROPLAST',-235,100,40,'#6ee7b7',9);
+  label3D('MITOCHONDRIA',140,130,30,'#fde047',9);
+  label3D('GOLGI BODY', -80,45,40,'#93c5fd',9);
+  label3D('CELL WALL',  200,-175,0,'#7dd3fc',10);
+  label3D('PLASMODESMATA',-275,155,0,'#60c8ff',8);
+
+  time += 0.016;
+  if(autoRotate) rotY += 0.005;
+}
+
+function loop() { drawCell(); animFrame = requestAnimationFrame(loop); }
+loop();
+
+// ─── MOUSE CONTROLS ───
+canvas.addEventListener('mousedown', e => { dragStart = {x:e.clientX,y:e.clientY}; lastRot={x:rotX,y:rotY}; });
+canvas.addEventListener('mousemove', e => {
+  if(!dragStart) return;
+  const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+  rotY = lastRot.y + dx * 0.008;
+  rotX = lastRot.x + dy * 0.008;
+});
+canvas.addEventListener('mouseup', ()=>dragStart=null);
+canvas.addEventListener('mouseleave', ()=>dragStart=null);
+canvas.addEventListener('wheel', e => { zoom = Math.max(0.4, Math.min(2.5, zoom - e.deltaY*0.001)); e.preventDefault(); }, {passive:false});
+
+// Touch
+canvas.addEventListener('touchstart', e=>{ const t=e.touches[0]; dragStart={x:t.clientX,y:t.clientY}; lastRot={x:rotX,y:rotY}; });
+canvas.addEventListener('touchmove', e=>{
+  if(!dragStart)return; e.preventDefault();
+  const t=e.touches[0];
+  rotY = lastRot.y+(t.clientX-dragStart.x)*0.008;
+  rotX = lastRot.x+(t.clientY-dragStart.y)*0.008;
+},{passive:false});
+canvas.addEventListener('touchend',()=>dragStart=null);
+
+function toggleRotate() {
+  autoRotate = !autoRotate;
+  document.getElementById('btnRotate').classList.toggle('toggled', autoRotate);
+}
+function resetCamera() { rotX=-0.25; rotY=0.3; zoom=1; }
+function setView(v) {
+  if(v==='top')   { rotX=-1.5; rotY=0; }
+  if(v==='side')  { rotX=0;    rotY=1.57; }
+  if(v==='front') { rotX=-0.1; rotY=0; }
+}
+
+// Resize canvas
+function resizeCanvas() {
+  const w = canvas.parentElement.clientWidth;
+  canvas.width = w; canvas.height = Math.round(w*0.65);
+}
+window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+// ─────── FUNCTIONS PAGE ───────
+const funcData = [
+  { name:'Nucleus',        icon:'🟣', color:'#8b5cf6',
+    tag:'EUKARYOTIC',
+    desc:'Acts as the "brain" of the cell. Contains the DNA (genetic blueprint) organized into chromosomes. Controls gene expression, regulates what proteins are made, and coordinates cell division (mitosis/meiosis).',
+    fact:'The human nucleus holds ~2 meters of DNA packed into a space of ~6 micrometers.' },
+  { name:'Nucleolus',      icon:'🩷', color:'#ec4899',
+    tag:'INSIDE NUCLEUS',
+    desc:'A dense region inside the nucleus that assembles ribosomal subunits. It transcribes ribosomal RNA (rRNA) genes and combines rRNA with proteins to form the large and small ribosomal subunits.',
+    fact:'Cells that produce lots of proteins (like liver cells) have large, prominent nucleoli.' },
+  { name:'Rough ER',       icon:'🔴', color:'#ef4444',
+    tag:'ENDOMEMBRANE SYSTEM',
+    desc:'A network of membrane sacs studded with ribosomes (the black beads). As ribosomes synthesize proteins, the rough ER folds, modifies, and packages them. Newly made proteins enter the ER lumen for processing.',
+    fact:'The rough ER is especially abundant in cells that secrete proteins, like pancreatic cells.' },
+  { name:'Smooth ER',      icon:'🟠', color:'#f97316',
+    tag:'ENDOMEMBRANE SYSTEM',
+    desc:'Similar to rough ER but lacks ribosomes. Synthesizes lipids and phospholipids for cell membranes, detoxifies drugs and poisons (especially in liver cells), and stores and releases calcium ions for muscle contraction.',
+    fact:'In liver cells, the smooth ER can expand 4–5× in response to drug exposure.' },
+  { name:'Ribosome',       icon:'⚫', color:'#6b7280',
+    tag:'PRESENT IN ALL CELLS',
+    desc:'Tiny molecular machines that translate mRNA into protein. Each ribosome has a large and small subunit made of rRNA and proteins. Ribosomes on the rough ER make proteins for secretion; free ribosomes make proteins for cytoplasmic use.',
+    fact:'A single cell can contain millions of ribosomes actively making proteins.' },
+  { name:'Vacuole',        icon:'⬜', color:'#9ca3af',
+    tag:'PLANT-SPECIFIC (LARGE)',
+    desc:'The central vacuole in plant cells can occupy 80–90% of the cell\'s volume. It stores water, ions, sugars, amino acids, and waste products. Creates turgor pressure that pushes the cell membrane against the wall, keeping the plant rigid.',
+    fact:'If a plant wilts, it\'s because its vacuoles have lost water (plasmolysis).' },
+  { name:'Peroxisome',     icon:'🟡', color:'#ca8a04',
+    tag:'DETOXIFICATION',
+    desc:'Small organelles containing catalase and other oxidative enzymes. They break down hydrogen peroxide (H₂O₂) — a toxic byproduct of cellular reactions — into water and oxygen. Also involved in fatty acid oxidation and photorespiration in plants.',
+    fact:'Peroxisomes are named for the hydrogen peroxide they produce and immediately destroy.' },
+  { name:'Cell Wall',      icon:'🔵', color:'#38bdf8',
+    tag:'PLANT / FUNGI / BACTERIA',
+    desc:'A rigid outer layer made of cellulose microfibrils in plants. It provides structural support, prevents the cell from bursting when turgor pressure is high, and protects against pathogens. The primary wall is flexible; the secondary wall is thicker and rigid.',
+    fact:'Wood is mostly made of secondary cell walls strengthened with lignin.' },
+  { name:'Cell Membrane',  icon:'🟫', color:'#b45309',
+    tag:'ALL CELLS',
+    desc:'A phospholipid bilayer with embedded proteins that surrounds every cell. Selectively permeable — allows some substances in/out while blocking others. Contains receptors for signaling molecules and proteins that facilitate active/passive transport.',
+    fact:'Cell membranes are about 7–10 nanometers thick — roughly 10,000× thinner than a hair.' },
+  { name:'Chloroplast',    icon:'🟢', color:'#16a34a',
+    tag:'PLANT / ALGAE ONLY',
+    desc:'The site of photosynthesis. Contains chlorophyll (green pigment) in thylakoid membranes stacked into grana. Light reactions capture solar energy; the Calvin cycle uses that energy to fix CO₂ into glucose. Has its own DNA — evidence of endosymbiosis.',
+    fact:'Chloroplasts evolved from cyanobacteria engulfed by a eukaryotic cell ~1.5 billion years ago.' },
+  { name:'Plasmodesmata',  icon:'🔷', color:'#38bdf8',
+    tag:'PLANT-SPECIFIC',
+    desc:'Microscopic channels (25–50 nm wide) that pass through the cell walls of adjacent plant cells. They allow direct cytoplasmic communication, sharing of water, nutrients, and signaling molecules between cells without crossing a membrane.',
+    fact:'Viruses can hijack plasmodesmata to spread from cell to cell throughout a plant.' },
+  { name:'Mitochondria',   icon:'🟨', color:'#d97706',
+    tag:'ALL EUKARYOTES',
+    desc:'The powerhouse of the cell. Performs aerobic cellular respiration: oxidizes glucose using oxygen to produce ATP. The inner membrane (cristae) hosts the electron transport chain. Has its own DNA and replicates independently — evidence of ancient endosymbiosis.',
+    fact:'Mitochondria are maternally inherited — all your mitochondrial DNA comes from your mother.' },
+  { name:'Golgi Body',     icon:'🔵', color:'#3b82f6',
+    tag:'EUKARYOTIC',
+    desc:'The cell\'s post office. Receives proteins from the rough ER, modifies them (adds sugar chains, cuts signal sequences), sorts them, packages them into vesicles, and ships them to their final destinations: lysosomes, plasma membrane, or outside the cell.',
+    fact:'The Golgi processes ~100,000 protein molecules per second in active secretory cells.' },
+];
+
+const grid = document.getElementById('funcGrid');
+funcData.forEach(f => {
+  const card = document.createElement('div');
+  card.className = 'func-card reveal';
+  card.style.setProperty('--card-color', f.color);
+  card.innerHTML = `
+    <div class="func-card-header">
+      <div class="func-icon">${f.icon}</div>
+      <h3>${f.name}</h3>
+    </div>
+    <div class="organelle-tag">${f.tag}</div>
+    <p>${f.desc}</p>
+    <div class="func-fact"><strong>⚡ Fun Fact:</strong> ${f.fact}</div>`;
+  grid.appendChild(card);
+});
+
+// ─────── COMPARISON TABLE ───────
+const compRows = [
+  { feat:'Cell Wall',        plant:'yes',  animal:'no',   prok:'yes (peptidoglycan)' },
+  { feat:'Cell Membrane',    plant:'yes',  animal:'yes',  prok:'yes' },
+  { feat:'Nucleus',          plant:'yes',  animal:'yes',  prok:'no (nucleoid region)' },
+  { feat:'Nucleolus',        plant:'yes',  animal:'yes',  prok:'no' },
+  { feat:'Nuclear Envelope', plant:'yes',  animal:'yes',  prok:'no' },
+  { feat:'Ribosomes',        plant:'yes (80S)', animal:'yes (80S)', prok:'yes (70S, smaller)' },
+  { feat:'Rough ER',         plant:'yes',  animal:'yes',  prok:'no' },
+  { feat:'Smooth ER',        plant:'yes',  animal:'yes',  prok:'no' },
+  { feat:'Golgi Body',       plant:'yes',  animal:'yes',  prok:'no' },
+  { feat:'Mitochondria',     plant:'yes',  animal:'yes',  prok:'no' },
+  { feat:'Chloroplast',      plant:'yes',  animal:'no',   prok:'no (thylakoids in cytoplasm)' },
+  { feat:'Central Vacuole',  plant:'yes (large)', animal:'no (small vesicles)', prok:'no' },
+  { feat:'Peroxisome',       plant:'yes',  animal:'yes',  prok:'no' },
+  { feat:'Plasmodesmata',    plant:'yes',  animal:'no',   prok:'no' },
+  { feat:'Centrioles',       plant:'no',   animal:'yes',  prok:'no' },
+  { feat:'Lysosomes',        plant:'rare', animal:'yes',  prok:'no' },
+  { feat:'Cytoskeleton',     plant:'yes',  animal:'yes',  prok:'primitive' },
+  { feat:'DNA type',         plant:'linear chromosomes', animal:'linear chromosomes', prok:'circular' },
+  { feat:'Membrane organelles', plant:'yes', animal:'yes', prok:'no' },
+  { feat:'Average size',     plant:'10–100 µm', animal:'10–30 µm', prok:'0.1–10 µm' },
+];
+
+const tb = document.getElementById('compTableBody');
+const colors = { nucleus:'#8b5cf6', rough_er:'#ef4444', vacuole:'#9ca3af', chloroplast:'#22c55e', mitochondria:'#fbbf24', golgi:'#60a5fa', cellwall:'#38bdf8', membrane:'#b45309', plasmodesmata:'#38bdf8', peroxisome:'#fde047' };
+
+compRows.forEach(r => {
+  const tr = document.createElement('tr');
+  function cell(val) {
+    if(val==='yes') return `<td class="yes">✓ Yes</td>`;
+    if(val==='no')  return `<td class="no">✗ No</td>`;
+    if(val==='rare') return `<td class="part">~ Rare</td>`;
+    return `<td>${val}</td>`;
+  }
+  tr.innerHTML = `<td>${r.feat}</td>${cell(r.plant)}${cell(r.animal)}${cell(r.prok)}`;
+  tb.appendChild(tr);
+});
+
+// ─────── PAGE SWITCHING ───────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id+'-page').classList.add('active');
+  const idx = ['model','blueprint','functions','comparison'].indexOf(id);
+  document.querySelectorAll('nav button')[idx].classList.add('active');
+  if(id==='model') { cancelAnimationFrame(animFrame); loop(); }
+  else cancelAnimationFrame(animFrame);
+}
+
+// ─────── SCROLL REVEAL ───────
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); } });
+}, { threshold:0.1 });
+document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+</script>
+</body>
+</html>
